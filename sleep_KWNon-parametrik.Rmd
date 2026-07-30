@@ -1,0 +1,111 @@
+```{r}
+library(readr)
+library(nortest)
+library(car)
+library(ggplot2)
+library(dplyr)
+library(FSA)
+
+# 1. Import Data Set
+df_sleep <- read_csv("E:/Sleep_health_and_lifestyle_dataset.csv")
+df_sleep
+```
+
+```{r}
+# 2. Inisialisasi Variabel Pilihan ke Variabel Bantuan
+df_sleep$class_var <- df_sleep$`BMI Category`
+df_sleep$numeric_var <- df_sleep$`Quality of Sleep`
+```
+
+```{r}
+# 3. Cek Missing Values
+print("Jumlah Missing Values per Kolom:")
+print(colSums(is.na(df_sleep)))
+```
+```{r}
+library(dplyr)
+
+# Statistik deskriptif Quality of Sleep per BMI Category
+df_sleep %>%
+  group_by(class_var) %>%
+  summarise(
+    mean_val   = mean(numeric_var, na.rm = TRUE),
+    median_val = median(numeric_var, na.rm = TRUE),
+    sd_val     = sd(numeric_var, na.rm = TRUE),
+    min_val    = min(numeric_var, na.rm = TRUE),
+    max_val    = max(numeric_var, na.rm = TRUE),
+    n          = n()
+  )
+
+```
+
+
+```{r}
+# 4. Uji Asumsi: Normalitas (Lilliefors Test) per Kelompok
+print("--- Uji Normalitas Lilliefors ---")
+by(df_sleep$numeric_var, df_sleep$class_var, lillie.test)
+```
+
+```{r}
+# Visualisasi Histogram + Kurva Normal per Kelompok
+ggplot(df_sleep, aes(x = numeric_var)) +
+  geom_histogram(aes(y = after_stat(density)),
+                  bins = 8, fill = "steelblue",
+                  color = "white", alpha = 0.8) +
+  stat_function(
+    fun = dnorm,
+    args = list(mean = mean(df_sleep$numeric_var),
+                sd = sd(df_sleep$numeric_var)),
+    color = "red", linewidth = 1
+  ) +
+  facet_wrap(~ class_var, scales = "free_y") +
+  labs(title = "Histogram Quality of Sleep vs Kurva Normal",
+       subtitle = "Garis merah = distribusi normal",
+       x = "Skor Kualitas Tidur", y = "Densitas") +
+  theme_minimal(base_size = 12) +
+  theme(strip.text = element_text(face = "bold"))
+```
+
+
+```{r}
+# 5. Uji Asumsi: Homoskedastisitas (Levene's Test)
+print("--- Uji Homogenitas Varians ---")
+print(leveneTest(numeric_var ~ class_var, data = df_sleep))
+```
+
+```{r}
+# 6. Deteksi Outlier (Z-Score)
+z_scores <- scale(df_sleep$numeric_var)
+outliers <- df_sleep[abs(z_scores) > 3, ]
+print(paste("Jumlah outlier terdeteksi:", nrow(outliers)))
+```
+
+```{r}
+# 7. Visualisasi Boxplot
+ggplot(df_sleep, aes(x = class_var, y = numeric_var, fill = class_var)) +
+  geom_boxplot(alpha = 0.7) +
+  labs(title = "Distribusi Quality of Sleep berdasarkan BMI Category", 
+       x = "BMI Category", y = "Quality of Sleep (1-10)") +
+  theme_minimal()
+```
+
+```{r}
+# 8. UJI UTAMA: Kruskal-Wallis Test
+print("--- Hasil Uji Kruskal-Wallis ---")
+kruskal_hasil <- kruskal.test(numeric_var ~ class_var, data = df_sleep)
+print(kruskal_hasil)
+```
+
+```{r}
+# 9. Post-Hoc Dunn Test (Koreksi Bonferroni)
+print("--- Uji Lanjutan Dunn Test ---")
+dunnTest(numeric_var ~ factor(class_var), data = df_sleep, method = "bonferroni")
+```
+```{r}
+# 10. bandingkan dengan hasil ANOVA
+anova_result <- aov(df_sleep$`Quality of Sleep` ~ df_sleep$`BMI Category`, data = df_sleep)
+summary(anova_result)
+```
+
+
+
